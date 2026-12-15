@@ -471,3 +471,9 @@ Each integration sits behind an interface, so it can be added or replaced withou
   - Up to 2,000 test cases are read per sheet.
   - Excel charts and images are not guaranteed to survive in the result file.
 - Single worker, sequential execution. The crawler always uses Chromium; tests use whichever browsers you select.
+
+## AI QA Workspace (added)
+
+Open **AI QA Workspace** from the sidebar (`/ai-workspace`) to use the new requirement analyzer, test-case generator/reviewer, bug report analyzer, API test scenario assistant, automation script starter and test-result text analyzer. By default these tools run in local heuristic mode and require no AI API key. Optional OpenAI-compatible LLM configuration is documented in [docs/ai-qa-workspace.md](docs/ai-qa-workspace.md).
+
+The new tools are additive drafts: they do not replace or silently execute the existing test engine, and generated test cases/scripts require review before use.
