@@ -1,4 +1,5 @@
 import type { AIWorkspaceRequest, AIWorkspaceResponse, AIWorkspaceTask } from "./types";
+import { buildBugReport } from "./bug-report";
 
 const cleanLines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const sentences = (value: string) => value.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length > 8);
@@ -64,10 +65,7 @@ function reviewCases(input: string): string {
 }
 
 function bugAnalysis(input: string): string {
-  const text = input.toLowerCase();
-  const severity = /data loss|security|payment|checkout|cannot log.?in|application crash|500|production down/.test(text) ? "Potentially High/Critical" : /error|failed|exception|timeout|not working/.test(text) ? "Potentially Medium" : "Undetermined";
-  const cause = /timeout|timed out/.test(text) ? "Possible timing, network, or slow-response issue." : /401|403|unauthorized|forbidden/.test(text) ? "Possible authentication or authorization issue." : /404|not found/.test(text) ? "Possible missing route or resource." : /500|server error/.test(text) ? "Possible server-side failure." : "Insufficient evidence to suggest a likely cause.";
-  return ["## Structured bug report", `**Title:** ${input.trim().split(/\r?\n/)[0]?.slice(0, 120) || "Unexpected application behaviour"}`, "**Description:** Record the observed behaviour, affected environment and user impact.", "**Steps to reproduce:**\n1. Record the exact starting URL and user role.\n2. Record each action in order.\n3. Record the input/test data used.\n4. Repeat and note whether the issue is consistent.", "**Expected result:** Describe the requirement-compliant behaviour.", `**Actual result:** ${input.trim() || "Not supplied."}`, `**Suggested severity for human review:** ${severity}`, `**Possible investigation direction:** ${cause}`, "## Evidence still needed", "- Screenshot or screen recording; browser, OS and viewport; timestamp; console/network logs; request/response details with secrets and personal data removed.", "\nDo not treat the suggested severity or cause as confirmed. A tester/triager must verify impact and reproduce the issue."].join("\n\n");
+  return buildBugReport(input);
 }
 
 function apiCases(input: string): string {
