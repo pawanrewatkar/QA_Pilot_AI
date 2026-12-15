@@ -31,10 +31,14 @@ Free option (no billing needed): Google Gemini through its OpenAI-compatible end
 ```env
 OPENAI_API_KEY=your-gemini-api-key
 OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
-OPENAI_MODEL=gemini-2.0-flash
+OPENAI_MODEL=gemini-2.5-flash-lite
 ```
 
 On a free tier the provider refuses requests beyond its limits rather than billing; check the provider's current terms (Google may use free-tier input to improve its products, so do not submit confidential data). The app also limits each user to 10 external AI requests per minute and 200 per day (best effort, per server instance) so one person cannot use up a free key.
+
+Google renames and retires Gemini models over time (the Gemini 2.0 models were shut down on 1 June 2026); if the provider reports that the model cannot be found, pick a current model name in Google AI Studio. Replies are capped at `OPENAI_MAX_TOKENS` (default 4096) and Gemini "thinking" models are asked to think briefly (`OPENAI_REASONING_EFFORT`, default `low`; set `off` to disable) so answers arrive within the time limit.
+
+When external AI is requested but cannot answer (not configured, limit reached, too slow, wrong model or key, provider unavailable), the workspace still returns the Local rules result and shows a notice explaining why.
 
 The integration uses the OpenAI-compatible Chat Completions HTTP format. A compatible provider may be configured with its own base URL and model name. Do not expose the key through a `NEXT_PUBLIC_` variable. Enabling external mode sends the submitted input and optional context to that provider. Do not submit credentials, secrets, or unnecessary personal information.
 

@@ -17,11 +17,11 @@ export function checkAIUsage(userId: string, now = Date.now()): AIUsageCheck {
   const lastMinute = recent.filter((t) => now - t < MINUTE);
   if (lastMinute.length >= AI_USAGE_LIMITS.perMinute) {
     calls.set(userId, recent);
-    return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((MINUTE - (now - lastMinute[0])) / 1000)), message: `AI limit reached: at most ${AI_USAGE_LIMITS.perMinute} AI requests per minute. Wait a moment and try again, or untick "Use configured external LLM" to use Local rules.` };
+    return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((MINUTE - (now - lastMinute[0])) / 1000)), message: `AI limit reached: at most ${AI_USAGE_LIMITS.perMinute} AI requests per minute. Wait a moment and try again.` };
   }
   if (recent.length >= AI_USAGE_LIMITS.perDay) {
     calls.set(userId, recent);
-    return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((DAY - (now - recent[0])) / 1000)), message: `Daily AI limit reached (${AI_USAGE_LIMITS.perDay} requests). Try again tomorrow, or untick "Use configured external LLM" to use Local rules.` };
+    return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((DAY - (now - recent[0])) / 1000)), message: `Daily AI limit reached (${AI_USAGE_LIMITS.perDay} requests). Try again tomorrow.` };
   }
   recent.push(now);
   calls.set(userId, recent);

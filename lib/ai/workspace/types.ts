@@ -21,4 +21,6 @@ export interface AIWorkspaceResponse {
   title: string;
   content: string;
   caveat: string;
+  /** Set when external AI was requested but could not answer, so the Local rules result is shown instead. */
+  notice?: string;
 }

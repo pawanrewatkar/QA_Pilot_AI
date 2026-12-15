@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { runLocalWorkspaceTask } from "@/lib/ai/workspace/local";
-import { runLLMWorkspaceTask } from "@/lib/ai/workspace/llm";
+import { AIProviderError, runLLMWorkspaceTask } from "@/lib/ai/workspace/llm";
 import { checkAIUsage } from "@/lib/ai/workspace/usage-limit";
 import { AI_WORKSPACE_TASKS } from "@/lib/ai/workspace/types";
 import { routeDb } from "@/lib/server/db";
@@ -26,14 +26,27 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request." }, { status: 400 });
   const { useExternalAI, ...input } = parsed.data;
   try {
-    if (useExternalAI) {
-      if (!process.env.OPENAI_API_KEY) return NextResponse.json({ error: "External AI is not configured. Add OPENAI_API_KEY to your local .env file, or use Local rules mode." }, { status: 400 });
+    if (!useExternalAI) return NextResponse.json(runLocalWorkspaceTask(input));
+    // External AI requested: always answer. When the AI cannot (not configured, limit reached, slow, unavailable),
+    // return the Local rules result with a notice that says why.
+    let reason: string;
+    if (!process.env.OPENAI_API_KEY?.trim()) reason = "External AI is not configured (OPENAI_API_KEY is not set).";
+    else {
       const usage = checkAIUsage(access.identity.ownerId);
-      if (!usage.ok) return NextResponse.json({ error: usage.message }, { status: 429, headers: { "Retry-After": String(usage.retryAfterSeconds) } });
-      const result = await runLLMWorkspaceTask(input);
-      if (result) return NextResponse.json(result);
+      if (!usage.ok) reason = usage.message;
+      else {
+        try {
+          const result = await runLLMWorkspaceTask(input);
+          if (result) return NextResponse.json(result);
+          reason = "External AI is not configured.";
+        } catch (error) {
+          reason = error instanceof AIProviderError ? error.message : "The AI request failed.";
+          // Logs the reason only, never the user's input or the key.
+          console.warn(`[ai-workspace] external AI unavailable for ${input.task}: ${reason}`);
+        }
+      }
     }
-    return NextResponse.json(runLocalWorkspaceTask(input));
+    return NextResponse.json({ ...runLocalWorkspaceTask(input), notice: `${reason} Showing the Local rules result instead.` });
   } catch (error) {
     const message = error instanceof Error ? error.message : "AI workspace request failed.";
     return NextResponse.json({ error: message }, { status: 502 });
