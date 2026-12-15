@@ -1,4 +1,5 @@
 import {
+  Bot,
   Bug,
   CirclePlay,
   Copyright,
@@ -26,6 +27,7 @@ export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
       { href: "/projects", label: "Projects", icon: FolderKanban },
       { href: "/test-runs", label: "Test Runs", icon: CirclePlay },
       { href: "/test-cases", label: "Test Cases", icon: ListChecks },
+      { href: "/ai-workspace", label: "AI QA Workspace", icon: Bot },
       { href: "/external-test-cases", label: "External Test Case Testing", icon: FileSpreadsheet },
       { href: "/bugs", label: "Bugs", icon: Bug },
       { href: "/reports", label: "Reports", icon: FileChartColumn },
