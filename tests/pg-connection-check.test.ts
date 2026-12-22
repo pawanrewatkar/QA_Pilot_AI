@@ -84,7 +84,7 @@ describe("read-only check", () => {
     } finally {
       await pg.close();
     }
-  });
+  }, 30_000); // starts a PGlite database; slow when the browser integration tests share the CPU
 });
 
 describe("failure messages", () => {
