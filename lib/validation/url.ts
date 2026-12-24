@@ -4,6 +4,18 @@ export type UrlValidationResult = { ok: true; url: string } | { ok: false; error
 
 const IPV4 = /^(\d{1,3})(\.\d{1,3}){3}$/;
 
+/** Loopback, private, link-local (cloud metadata) and other internal addresses. */
+export function isInternalHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return true;
+  if (IPV4.test(h)) {
+    const [a, b] = h.split(".").map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (h.includes(":")) return h === "::" || h === "::1" || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || h.startsWith("::ffff:");
+  return false;
+}
+
 function isPlausibleHost(hostname: string): boolean {
   if (hostname === "localhost") return true;
   if (IPV4.test(hostname)) return hostname.split(".").every((part) => Number(part) <= 255);
@@ -49,6 +61,11 @@ export function normalizeWebsiteUrl(input: string): UrlValidationResult {
   }
   if (!isPlausibleHost(url.hostname)) {
     return { ok: false, error: "Enter a valid domain name, e.g. example.com." };
+  }
+  // On the hosted app the worker must not be pointed at internal or cloud-metadata addresses (SSRF).
+  // Local development keeps localhost so you can test sites running on your own machine.
+  if ((process.env.VERCEL || process.env.QA_PILOT_BLOCK_INTERNAL_URLS === "true") && isInternalHost(url.hostname)) {
+    return { ok: false, error: "Local and private network addresses cannot be tested from the hosted app. Use a public website URL." };
   }
 
   url.hash = "";

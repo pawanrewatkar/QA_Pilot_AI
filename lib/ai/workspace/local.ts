@@ -1,5 +1,7 @@
 import type { AIWorkspaceRequest, AIWorkspaceResponse, AIWorkspaceTask } from "./types";
 import { buildBugReport } from "./bug-report";
+import { tableToText } from "./table-schema";
+import { buildTestCaseTable } from "./test-case-generator";
 
 const cleanLines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const sentences = (value: string) => value.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length > 8);
@@ -75,9 +77,9 @@ function apiCases(input: string): string {
 
 function automation(input: string, framework: AIWorkspaceRequest["framework"]): string {
   const name = slug(input.split(/\r?\n/)[0] || "sample_test");
-  if (framework === "selenium-java") return `// Draft Selenium Java / TestNG template. Replace locators and assertions with verified application details.\nimport org.openqa.selenium.*;\nimport org.openqa.selenium.chrome.ChromeDriver;\nimport org.testng.Assert;\nimport org.testng.annotations.*;\n\npublic class ${name.replace(/(^|_)([a-z])/g, (_, __, c) => c.toUpperCase())}Test {\n  private WebDriver driver;\n  @BeforeMethod public void setUp() { driver = new ChromeDriver(); }\n  @Test public void verifyRequirement() {\n    driver.get("https://your-test-environment.example");\n    // TODO: Add steps based on the approved test case: ${input.slice(0, 180).replace(/\n/g, " ")}\n    Assert.assertTrue(driver.getTitle().length() > 0, "Page should have a title");\n  }\n  @AfterMethod(alwaysRun = true) public void tearDown() { if (driver != null) driver.quit(); }\n}`;
+  if (framework === "selenium-java") return `// Draft Selenium Java / TestNG template. Replace locators and assertions with verified application details.\nimport org.openqa.selenium.*;\nimport org.openqa.selenium.chrome.ChromeDriver;\nimport org.testng.Assert;\nimport org.testng.annotations.*;\n\npublic class ${name.replace(/(^|_)([a-z])/g, (_, __, c) => c.toUpperCase())}Test {\n  private WebDriver driver;\n  @BeforeMethod public void setUp() { driver = new ChromeDriver(); }\n  @Test public void verifyRequirement() {\n    driver.get("https://your-test-environment.example");\n    // TODO: Add steps based on the approved test case: ${input.slice(0, 180).replace(/[\r\n\u2028\u2029]+/g, " ")}\n    Assert.assertTrue(driver.getTitle().length() > 0, "Page should have a title");\n  }\n  @AfterMethod(alwaysRun = true) public void tearDown() { if (driver != null) driver.quit(); }\n}`;
   if (framework === "rest-assured-java") return `// Draft Rest Assured / JUnit template. Confirm the API contract before execution.\nimport static io.restassured.RestAssured.given;\nimport static org.hamcrest.Matchers.notNullValue;\nimport org.junit.jupiter.api.Test;\n\nclass ApiGeneratedTest {\n  @Test void verifyApiContract() {\n    given()\n      .baseUri("https://your-api.example")\n      // TODO: Add auth, headers and request body for: ${input.slice(0, 140).replace(/\n/g, " ")}\n    .when()\n      .get("/replace-with-path")\n    .then()\n      .body(notNullValue()); // TODO: Assert contract-defined status and response fields\n  }\n}`;
-  return `// Draft Playwright TypeScript test. Replace URL, locators and assertions with verified details.\nimport { test, expect } from "@playwright/test";\n\ntest("${name}", async ({ page }) => {\n  await page.goto("https://your-test-environment.example");\n  // TODO: Implement the approved steps: ${input.slice(0, 180).replace(/\n/g, " ")}\n  await expect(page).toHaveTitle(/.+/);\n});`;
+  return `// Draft Playwright TypeScript test. Replace URL, locators and assertions with verified details.\nimport { test, expect } from "@playwright/test";\n\ntest("${name}", async ({ page }) => {\n  await page.goto("https://your-test-environment.example");\n  // TODO: Implement the approved steps: ${input.slice(0, 180).replace(/[\r\n\u2028\u2029]+/g, " ")}\n  await expect(page).toHaveTitle(/.+/);\n});`;
 }
 
 function resultAnalysis(input: string): string {
@@ -97,5 +99,9 @@ export function runLocalWorkspaceTask(request: AIWorkspaceRequest): AIWorkspaceR
     "result-analysis": { title: "Test result analysis", run: () => resultAnalysis(request.input) },
   };
   const selected = map[request.task];
+  if (request.task === "test-case-generation") {
+    const table = buildTestCaseTable(request.input, request.context);
+    return { task: request.task, provider: "local-rules", title: selected.title, content: tableToText(table), table, caveat: "Local heuristic mode: draft test cases derived from your text. Review and edit them before use; Status, Actual Result and Defect ID are left for execution." };
+  }
   return { task: request.task, provider: "local-rules", title: selected.title, content: selected.run(), caveat: "Local heuristic mode: output is a draft suggestion, not verified test evidence. Review it against the project requirements before use." };
 }

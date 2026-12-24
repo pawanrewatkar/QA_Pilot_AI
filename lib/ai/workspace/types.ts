@@ -1,3 +1,5 @@
+import type { WorkspaceTable } from "./table-schema";
+
 export const AI_WORKSPACE_TASKS = [
   "requirement-analysis",
   "test-case-generation",
@@ -23,4 +25,6 @@ export interface AIWorkspaceResponse {
   caveat: string;
   /** Set when external AI was requested but could not answer, so the Local rules result is shown instead. */
   notice?: string;
+  /** Structured result in the tool's standard columns (shown as an editable table and exported). */
+  table?: WorkspaceTable;
 }
