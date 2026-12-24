@@ -19,7 +19,7 @@ describe("external AI provider", () => {
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"); // trailing slash handled
     const body = JSON.parse(String(init.body));
-    expect(body).toMatchObject({ model: "gemini-2.5-flash-lite", max_tokens: 4096, reasoning_effort: "low" });
+    expect(body).toMatchObject({ model: "gemini-2.5-flash-lite", max_tokens: 8192, reasoning_effort: "low" });
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer test-key");
   });
 
@@ -81,7 +81,7 @@ describe("AI workspace route always answers", () => {
   it("returns the AI answer when the provider responds, and Local rules when AI is not requested", async () => {
     Object.assign(process.env, GEMINI);
     vi.stubGlobal("fetch", vi.fn(async () => ok("AI answer")));
-    expect(await post({ task: "test-case-generation", input: "Users can log out from any page.", useExternalAI: true })).toMatchObject({ status: 200, json: { provider: "openai-compatible", content: "AI answer" } });
+    expect(await post({ task: "requirement-analysis", input: "Users can log out from any page.", useExternalAI: true })).toMatchObject({ status: 200, json: { provider: "openai-compatible", content: "AI answer" } });
     expect(await post({ task: "test-case-generation", input: "Users can log out from any page." })).toMatchObject({ status: 200, json: { provider: "local-rules" } });
   });
 });

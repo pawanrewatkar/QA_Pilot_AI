@@ -1,5 +1,6 @@
 import type { AIWorkspaceRequest, AIWorkspaceResponse } from "./types";
 import { BUG_REPORT_EXAMPLE, BUG_REPORT_FIELDS } from "./bug-report";
+import { TEST_CASE_AI_FORMAT } from "./test-case-generator";
 
 const TASK_LABELS: Record<AIWorkspaceRequest["task"], string> = {
   "requirement-analysis": "analyse the software requirement and identify testable statements, ambiguities and clarification questions",
@@ -16,7 +17,7 @@ const BUG_REPORT_FORMAT = `\n\nOutput format: write the bug report in plain text
 
 /** Time allowed for the provider. The route may run 60 s on Vercel; this leaves room to fall back to Local rules. */
 export const LLM_TIMEOUT_MS = 50_000;
-const DEFAULT_MAX_TOKENS = 4096;
+const DEFAULT_MAX_TOKENS = 8192; // room for large test case tables
 
 /** A provider problem with a message that can be shown to the user (never contains the key). */
 export class AIProviderError extends Error {}
@@ -24,7 +25,7 @@ export class AIProviderError extends Error {}
 const isGemini = (baseUrl: string) => /generativelanguage\.googleapis\.com/i.test(baseUrl);
 
 /**
- * Request body. Replies are capped (OPENAI_MAX_TOKENS, default 4096) so a request cannot run on, and Google Gemini
+ * Request body. Replies are capped (OPENAI_MAX_TOKENS, default 8192) so a request cannot run on, and Google Gemini
  * "thinking" models are asked to think briefly (OPENAI_REASONING_EFFORT, default "low" for Gemini; "off" disables it),
  * which is what keeps them inside the time limit.
  */
@@ -71,7 +72,7 @@ export async function runLLMWorkspaceTask(request: AIWorkspaceRequest, options: 
   if (!key) return null;
   const baseUrl = (env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/+$/, "");
   const model = env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
-  const prompt = `You are a careful software QA assistant. Please ${TASK_LABELS[request.task]}.\n\nRules:\n- Use only supplied facts; never invent product behaviour, test execution results, evidence or API contracts.\n- Mark assumptions and missing information explicitly.\n- Keep output practical and clearly structured.\n- Generated tests and scripts are drafts requiring human review.\n- Never ask for or reproduce passwords, access tokens, API keys or real personal data.\n${request.task === "bug-analysis" ? BUG_REPORT_FORMAT : ""}\nFramework: ${request.framework ?? "not applicable"}\nContext: ${request.context ?? "none"}\nInput:\n${request.input}`;
+  const prompt = `You are a careful software QA assistant. Please ${TASK_LABELS[request.task]}.\n\nRules:\n- Use only supplied facts; never invent product behaviour, test execution results, evidence or API contracts.\n- Mark assumptions and missing information explicitly.\n- Keep output practical and clearly structured.\n- Generated tests and scripts are drafts requiring human review.\n- Never ask for or reproduce passwords, access tokens, API keys or real personal data.\n${request.task === "bug-analysis" ? BUG_REPORT_FORMAT : request.task === "test-case-generation" ? TEST_CASE_AI_FORMAT : ""}\nFramework: ${request.framework ?? "not applicable"}\nContext: ${request.context ?? "none"}\nInput:\n${request.input}`;
   const deadline = Date.now() + (options.timeoutMs ?? LLM_TIMEOUT_MS);
 
   const call = async (withReasoning: boolean) => {
