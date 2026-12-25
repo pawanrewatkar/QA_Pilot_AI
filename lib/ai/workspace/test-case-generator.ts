@@ -36,7 +36,7 @@ export function detectModule(text: string): string {
 const BEHAVIOUR = /\b(is|are|must|should|can|cannot|will|shall|may|returns?|shows?|ends?|opens?|closes?|displays?|allows?|sends?|redirects?|appears?|works?|loads?|saves?|expires?|logs?|navigates?|accepts?|rejects?|requires?|prevents?|blocks?|validates?|creates?|deletes?|updates?|receives?)\b/i;
 
 /** Requirement statements, each with its requirement ID when the input gives one ("REQ-001: …"). */
-function statements(text: string): { req?: string; text: string }[] {
+export function statements(text: string): { req?: string; text: string }[] {
   const out: { req?: string; text: string }[] = [];
   for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
     if (/^(?:module|feature)\s*:/i.test(line)) continue;

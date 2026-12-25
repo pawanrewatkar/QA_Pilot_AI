@@ -154,3 +154,55 @@ describe("Security fixes", () => {
     for (const u of ["https://example.com", "http://8.8.8.8", "https://172.32.0.1"]) expect(normalizeWebsiteUrl(u).ok, u).toBe(true);
   });
 });
+
+describe("Requirement Analyzer", () => {
+  const saved = { ...process.env };
+  afterEach(() => { process.env = { ...saved }; vi.unstubAllGlobals(); resetAIUsage(); });
+  const REQ_LABELS: Record<OutputFormat, string[]> = {
+    simple: ["Requirement ID", "Module", "Requirement Description", "Acceptance Criteria", "Priority"],
+    standard: ["Requirement ID", "Module", "Requirement Description", "Acceptance Criteria", "Test Scenarios", "Priority", "Ambiguities / Questions"],
+    detailed: ["Requirement ID", "Module", "Requirement Title", "Requirement Description", "Business Rules", "Acceptance Criteria", "Positive Scenarios", "Negative Scenarios", "Edge Cases", "Dependencies", "Ambiguities / Questions", "Priority", "Testability"],
+  };
+
+  it("uses the exact column names of each format", () => {
+    for (const f of ["simple", "standard", "detailed"] as const) expect(columnsFor(schema.REQUIREMENT_SHEET, f).map((c) => c.label)).toEqual(REQ_LABELS[f]);
+  });
+
+  it("builds one row per requirement, keeps input IDs and flags vague wording", async () => {
+    const { buildRequirementTable } = await import("@/lib/ai/workspace/requirement-analyzer");
+    const rows = buildRequirementTable("REQ-007: The reset link must expire after 30 minutes.\nThe login page should load fast.\nUsers can upload a profile photo.").sheets[0].rows;
+    expect(rows.map((r) => r.id)).toEqual(["REQ-007", "REQ-001", "REQ-002"]);
+    expect(rows[0]).toMatchObject({ priority: "High", testability: "Testable", rules: "Limit: after 30 minutes." });
+    expect(rows[0].dependencies).toBe("None identified");
+    expect(rows[1]).toMatchObject({ module: "Login", testability: "Partially Testable" });
+    expect(rows[1].ambiguities).toContain('"fast"');
+    expect(rows[1].ambiguities).toContain("not binding");
+    expect(rows[2].dependencies).toContain("File storage");
+    expect(buildRequirementTable("hello world nothing here").sheets[0].rows[0]).toMatchObject({ id: "REQ-001", testability: "Not Testable" });
+  });
+
+  it("keeps the existing text analysis and adds the table in local mode", async () => {
+    const { runLocalWorkspaceTask } = await import("@/lib/ai/workspace/local");
+    const result = runLocalWorkspaceTask({ task: "requirement-analysis", input: "The system must allow a registered user to log in." });
+    expect(result.content).toContain("Candidate requirements");
+    expect(result.table?.sheets[0].rows[0]).toMatchObject({ id: "REQ-001", module: "Login" });
+  });
+
+  it("reads the AI's JSON answer and falls back to local rules when it is not a table", async () => {
+    const { parseRequirementTable } = await import("@/lib/ai/workspace/requirement-analyzer");
+    const t = parseRequirementTable(JSON.stringify([{ id: "req-5", description: "Logout ends the session", priority: "high", testability: "partially", acceptance: ["Session cookie removed", "Login page shown"] }, { description: "" }]))!;
+    expect(t.sheets[0].rows).toEqual([expect.objectContaining({ id: "REQ-5", priority: "High", testability: "Partially Testable", acceptance: "1. Session cookie removed\n2. Login page shown" })]);
+    expect(parseRequirementTable("Some prose")).toBeNull();
+
+    const { POST } = await import("@/app/api/ai-workspace/route");
+    const call = async () => (await (await POST(new Request("http://x", { method: "POST", body: JSON.stringify({ task: "requirement-analysis", input: "Users can log out from any page.", useExternalAI: true }) }))).json()) as { provider: string; notice?: string; table?: { sheets: { rows: Record<string, string>[] }[] } };
+    Object.assign(process.env, { OPENAI_API_KEY: "k", OPENAI_BASE_URL: "https://api.openai.com/v1" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify([{ id: "REQ-001", module: "Logout", description: "Users can log out from any page.", priority: "Medium" }]) } }] }))));
+    expect(await call()).toMatchObject({ provider: "openai-compatible", table: { sheets: [{ rows: [{ id: "REQ-001", module: "Logout" }] }] } });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: "Here is my analysis in prose." } }] }))));
+    const fallback = await call();
+    expect(fallback.provider).toBe("local-rules");
+    expect(fallback.notice).toMatch(/requirements table/);
+    expect(fallback.table?.sheets[0].rows.length).toBe(1);
+  });
+});

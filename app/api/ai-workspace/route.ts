@@ -5,6 +5,7 @@ import { AIProviderError, runLLMWorkspaceTask } from "@/lib/ai/workspace/llm";
 import { checkAIUsage } from "@/lib/ai/workspace/usage-limit";
 import { tableToText } from "@/lib/ai/workspace/table-schema";
 import { detectModule, parseTestCaseTable } from "@/lib/ai/workspace/test-case-generator";
+import { parseRequirementTable } from "@/lib/ai/workspace/requirement-analyzer";
 import { AI_WORKSPACE_TASKS } from "@/lib/ai/workspace/types";
 import { routeDb } from "@/lib/server/db";
 
@@ -43,6 +44,11 @@ export async function POST(request: Request) {
             const table = parseTestCaseTable(result.content, detectModule(input.input));
             if (table) return NextResponse.json({ ...result, title: "Generated test cases", table, content: tableToText(table) });
             throw new AIProviderError("The AI answer could not be read as a test case table.");
+          }
+          if (result && input.task === "requirement-analysis") {
+            const table = parseRequirementTable(result.content, detectModule(input.input));
+            if (table) return NextResponse.json({ ...result, table });
+            throw new AIProviderError("The AI answer could not be read as a requirements table.");
           }
           if (result) return NextResponse.json(result);
           reason = "External AI is not configured.";
