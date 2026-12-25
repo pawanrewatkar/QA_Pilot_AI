@@ -1,6 +1,7 @@
 import type { AIWorkspaceRequest, AIWorkspaceResponse } from "./types";
 import { BUG_REPORT_EXAMPLE, BUG_REPORT_FIELDS } from "./bug-report";
 import { TEST_CASE_AI_FORMAT } from "./test-case-generator";
+import { REQUIREMENT_AI_FORMAT } from "./requirement-analyzer";
 
 const TASK_LABELS: Record<AIWorkspaceRequest["task"], string> = {
   "requirement-analysis": "analyse the software requirement and identify testable statements, ambiguities and clarification questions",
@@ -72,7 +73,7 @@ export async function runLLMWorkspaceTask(request: AIWorkspaceRequest, options: 
   if (!key) return null;
   const baseUrl = (env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/+$/, "");
   const model = env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
-  const prompt = `You are a careful software QA assistant. Please ${TASK_LABELS[request.task]}.\n\nRules:\n- Use only supplied facts; never invent product behaviour, test execution results, evidence or API contracts.\n- Mark assumptions and missing information explicitly.\n- Keep output practical and clearly structured.\n- Generated tests and scripts are drafts requiring human review.\n- Never ask for or reproduce passwords, access tokens, API keys or real personal data.\n${request.task === "bug-analysis" ? BUG_REPORT_FORMAT : request.task === "test-case-generation" ? TEST_CASE_AI_FORMAT : ""}\nFramework: ${request.framework ?? "not applicable"}\nContext: ${request.context ?? "none"}\nInput:\n${request.input}`;
+  const prompt = `You are a careful software QA assistant. Please ${TASK_LABELS[request.task]}.\n\nRules:\n- Use only supplied facts; never invent product behaviour, test execution results, evidence or API contracts.\n- Mark assumptions and missing information explicitly.\n- Keep output practical and clearly structured.\n- Generated tests and scripts are drafts requiring human review.\n- Never ask for or reproduce passwords, access tokens, API keys or real personal data.\n${request.task === "bug-analysis" ? BUG_REPORT_FORMAT : request.task === "test-case-generation" ? TEST_CASE_AI_FORMAT : request.task === "requirement-analysis" ? REQUIREMENT_AI_FORMAT : ""}\nFramework: ${request.framework ?? "not applicable"}\nContext: ${request.context ?? "none"}\nInput:\n${request.input}`;
   const deadline = Date.now() + (options.timeoutMs ?? LLM_TIMEOUT_MS);
 
   const call = async (withReasoning: boolean) => {

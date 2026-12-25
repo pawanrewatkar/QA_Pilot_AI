@@ -81,7 +81,7 @@ describe("AI workspace route always answers", () => {
   it("returns the AI answer when the provider responds, and Local rules when AI is not requested", async () => {
     Object.assign(process.env, GEMINI);
     vi.stubGlobal("fetch", vi.fn(async () => ok("AI answer")));
-    expect(await post({ task: "requirement-analysis", input: "Users can log out from any page.", useExternalAI: true })).toMatchObject({ status: 200, json: { provider: "openai-compatible", content: "AI answer" } });
+    expect(await post({ task: "test-case-review", input: "Users can log out from any page.", useExternalAI: true })).toMatchObject({ status: 200, json: { provider: "openai-compatible", content: "AI answer" } });
     expect(await post({ task: "test-case-generation", input: "Users can log out from any page." })).toMatchObject({ status: 200, json: { provider: "local-rules" } });
   });
 });

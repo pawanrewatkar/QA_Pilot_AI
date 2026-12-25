@@ -2,6 +2,7 @@ import type { AIWorkspaceRequest, AIWorkspaceResponse, AIWorkspaceTask } from ".
 import { buildBugReport } from "./bug-report";
 import { tableToText } from "./table-schema";
 import { buildTestCaseTable } from "./test-case-generator";
+import { buildRequirementTable } from "./requirement-analyzer";
 
 const cleanLines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const sentences = (value: string) => value.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length > 8);
@@ -102,6 +103,10 @@ export function runLocalWorkspaceTask(request: AIWorkspaceRequest): AIWorkspaceR
   if (request.task === "test-case-generation") {
     const table = buildTestCaseTable(request.input, request.context);
     return { task: request.task, provider: "local-rules", title: selected.title, content: tableToText(table), table, caveat: "Local heuristic mode: draft test cases derived from your text. Review and edit them before use; Status, Actual Result and Defect ID are left for execution." };
+  }
+  if (request.task === "requirement-analysis") {
+    // The text analysis stays as the content; the table is the standard-format result shown and exported.
+    return { task: request.task, provider: "local-rules", title: selected.title, content: selected.run(), table: buildRequirementTable(request.input, request.context), caveat: "Local heuristic mode: output is a draft suggestion, not verified test evidence. Review it against the project requirements before use." };
   }
   return { task: request.task, provider: "local-rules", title: selected.title, content: selected.run(), caveat: "Local heuristic mode: output is a draft suggestion, not verified test evidence. Review it against the project requirements before use." };
 }

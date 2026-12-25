@@ -18,7 +18,7 @@ const TASKS: { id: Task; title: string; description: string; icon: typeof Bot; p
 ];
 
 /** Tools whose output is a table in the Simple / Standard / Detailed formats. */
-const TABLE_TASKS: Task[] = ["test-case-generation"];
+const TABLE_TASKS: Task[] = ["requirement-analysis", "test-case-generation"];
 
 export function AIWorkspace() {
   const [task, setTask] = useState<Task>("test-case-generation");
